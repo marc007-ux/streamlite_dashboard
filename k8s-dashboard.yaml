@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: dashboard
-          image: docker.io/4techcameroun/ca1_noumsi_marc:v1
+          image: docker.io/marcbryan007/ca1_noumsi_marc:v1
           imagePullPolicy: IfNotPresent
           ports:
             - name: streamlit

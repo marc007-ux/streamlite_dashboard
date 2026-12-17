@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export DOCKER_USER_PATH="docker.io/4techcameroun"
+export DOCKER_USER_PATH="docker.io/marcbryan007"
 export VERSION_TAG="v1"
 
 IMAGE_NAME="ca1_noumsi_marc"
