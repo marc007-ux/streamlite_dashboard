@@ -1,0 +1,244 @@
+PROJECT REPORT
+==============
+
+Project: Software Project Dashboard
+Purpose: A local Streamlit app that displays dummy software project data and
+lets the user filter the table by project status.
+
+FILES AND DIRECTORY STRUCTURE
+-----------------------------
+
+.
+|-- app.py
+|-- Dockerfile
+|-- .dockerignore
+|-- README.md
+|-- CA report.txt
+`-- streamlite_dashboard/
+    `-- requirement.txt
+
+app.py is at the workspace root, so launch the app from that directory.
+README.md was created as an empty skeleton file and remains empty.
+
+DEPENDENCIES
+------------
+
+File: streamlite_dashboard/requirement.txt
+
+Contents:
+streamlit
+pandas
+
+Install the dependencies from the workspace root with:
+
+python3 -m pip install -r streamlite_dashboard/requirement.txt
+
+APPLICATION CONTENT
+-------------------
+
+File: app.py
+
+import pandas as pd
+import streamlit as st
+
+
+st.set_page_config(page_title="Software Projects", layout="wide")
+st.title("Software Project Dashboard")
+
+projects = pd.DataFrame(
+    [
+        {
+            "Project": "Customer Portal",
+            "Language": "Python",
+            "Status": "In progress",
+            "Completion": 65,
+        },
+        {
+            "Project": "Inventory API",
+            "Language": "TypeScript",
+            "Status": "Complete",
+            "Completion": 100,
+        },
+        {
+            "Project": "Analytics Dashboard",
+            "Language": "Python",
+            "Status": "Planning",
+            "Completion": 15,
+        },
+        {
+            "Project": "Mobile Companion",
+            "Language": "Kotlin",
+            "Status": "In progress",
+            "Completion": 48,
+        },
+        {
+            "Project": "Deployment Toolkit",
+            "Language": "Go",
+            "Status": "Complete",
+            "Completion": 100,
+        },
+    ]
+)
+
+selected_status = st.sidebar.selectbox(
+    "Filter by status",
+    ["All statuses", *projects["Status"].unique()],
+)
+
+displayed_projects = (
+    projects
+    if selected_status == "All statuses"
+    else projects[projects["Status"] == selected_status]
+)
+
+st.dataframe(displayed_projects, use_container_width=True, hide_index=True)
+
+CONFIGURATION AND BEHAVIOR
+--------------------------
+
+- Streamlit page title: Software Projects
+- Page layout: wide
+- Dashboard heading: Software Project Dashboard
+- Table data: pandas DataFrame with 5 project records and 4 columns:
+  Project, Language, Status, and Completion.
+- Interactive control: a sidebar selectbox labeled "Filter by status".
+- Filter choices: All statuses, In progress, Complete, and Planning.
+- Selecting a status filters the dataframe to rows with that status.
+  Selecting All statuses displays the full dataframe.
+- The displayed dataframe uses the available page width and hides its index.
+
+RUN COMMAND
+-----------
+
+From the workspace root, run:
+
+streamlit run app.py
+
+INITIAL FILE CREATION
+---------------------
+
+The initial skeleton structure was created with:
+
+mkdir -p streamlite_dashboard
+touch streamlite_dashboard/requirement.txt app.py README.md
+
+VALIDATION
+----------
+
+Pylance reported no Python syntax errors for app.py. A Python AST validation
+confirmed the app configures a wide layout, defines 5 rows with 4 columns,
+uses st.sidebar.selectbox, conditionally filters the data, and passes the
+filtered dataframe to st.dataframe.
+
+At the time of validation, pandas and Streamlit were not installed in the
+selected Python environment. Install the dependencies with the command above
+before launching the app.
+
+CONTAINERIZATION
+----------------
+
+The app uses the lightweight python:3.12-slim base image. The Dockerfile sets
+/app as its working directory, installs the dependencies from
+streamlite_dashboard/requirement.txt, copies app.py, exposes port 8501, and
+starts Streamlit listening on all container interfaces.
+
+File: Dockerfile
+
+FROM python:3.12-slim
+WORKDIR /app
+
+COPY streamlite_dashboard/requirement.txt ./requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY app.py .
+
+EXPOSE 8501
+
+CMD ["streamlit", "run", "app.py", "--server.address=0.0.0.0", "--server.port=8501"]
+
+File: .dockerignore
+
+.git/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+
+Build and run the registry-tagged image from the workspace root with:
+
+docker build -t docker.io/noumsi_marc/ca1_noumsi_marc:V0 .
+docker run --rm -p 8080:8501 docker.io/noumsi_marc/ca1_noumsi_marc:V0
+
+The host port 8080 maps to the container's Streamlit port 8501. Open
+http://localhost:8080 in a browser.
+
+To authenticate and push the image to the registry:
+
+docker login docker.io
+docker push docker.io/noumsi_marc/ca1_noumsi_marc:V0
+
+KUBERNETES DEPLOYMENT
+---------------------
+
+File: k8s-dashboard.yaml
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: software-project-dashboard
+  labels:
+    app: software-project-dashboard
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: software-project-dashboard
+  template:
+    metadata:
+      labels:
+        app: software-project-dashboard
+    spec:
+      containers:
+        - name: dashboard
+          image: docker.io/noumsi_marc/ca1_noumsi_marc:V0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: streamlit
+              containerPort: 8501
+              protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: software-project-dashboard
+  labels:
+    app: software-project-dashboard
+spec:
+  type: NodePort
+  selector:
+    app: software-project-dashboard
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 8501
+
+The Deployment declares two replicas and uses the registry image tagged V0.
+The NodePort Service selects those pods and maps Service port 80 to container
+port 8501. Kubernetes assigns an external node port automatically.
+Apply both resources to the currently selected cluster with:
+
+kubectl apply -f k8s-dashboard.yaml
+
+Check Deployment and Pod status with:
+
+kubectl get deployment software-project-dashboard
+kubectl get pods -l app=software-project-dashboard
+kubectl get service software-project-dashboard
+
+The Service output shows the automatically assigned NodePort. Once the cluster
+is running, access the app at http://<node-ip>:<node-port>.
